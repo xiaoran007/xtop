@@ -1,0 +1,12 @@
+[package]
+name = "xtop-rpi"
+version = "0.6.1"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+description = "CPU dashboard for Raspberry Pi"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+crossterm = "0.29"
+ratatui = { version = "0.30.2", default-features = false, features = ["std", "crossterm_0_29"] }
