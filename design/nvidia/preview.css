@@ -1,0 +1,64 @@
+.gpu-document {
+  margin: 0;
+  background: #111714;
+  color: #e4eee8;
+  font: 16px system-ui, sans-serif;
+}
+.gpu-document main { box-sizing: border-box; max-width: 1180px; margin: auto; padding: 24px; }
+.gpu-document h1 { font: 500 22px system-ui, sans-serif; margin: 0 0 18px; }
+.gpu-review { min-width: 0; }
+.gpu-review .gpu-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.gpu-review .gpu-controls label { display: inline-flex; align-items: center; gap: 6px; }
+.gpu-document select {
+  padding: 5px 7px;
+  font: inherit;
+  color: inherit;
+  background: #1b241f;
+  border: 1px solid #526359;
+  border-radius: 4px;
+}
+.gpu-review .gpu-stage { min-width: 0; }
+.gpu-review .gpu-machine {
+  container-type: inline-size;
+  background: #070c0a;
+  color: #dfebe4;
+  width: 100%;
+  overflow-x: auto;
+}
+.gpu-review .gpu-screen {
+  box-sizing: content-box;
+  width: max-content;
+  white-space: pre;
+  user-select: text;
+  margin: 0 auto;
+  padding: .68em .5em;
+  font-family: var(--xtop-terminal-font, "Cascadia Code"), "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  font-weight: 400;
+  font-size: clamp(11px, calc((100cqw - 20px) / 50), 17px);
+  line-height: 1.24;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  letter-spacing: 0;
+}
+.gpu-review[data-cols="120"] .gpu-screen { font-size: clamp(11px, calc((100cqw - 20px) / 75), 15px); }
+.gpu-review .gpu-screen span { display: inline-block; vertical-align: top; }
+.gpu-review .gpu-desc { margin: 0 0 .65em; }
+.gpu-review .gpu-periods { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.gpu-review .gpu-periods[hidden] { display: none; }
+.gpu-review .gpu-fg { color: #dce7df; }
+.gpu-review .gpu-muted { color: #a4b8ad; }
+.gpu-review .gpu-edge { color: #537062; }
+.gpu-review .gpu-sel { color: #9bf2b7; font-weight: 600; }
+.gpu-review .gpu-cyan { color: #69d5e1; }
+.gpu-review .gpu-gold { color: #edca78; }
+.gpu-review .gpu-pink { color: #e4a4d1; }
+.gpu-review .gpu-green { color: #87daa2; }
+@media (max-width: 640px) {
+  .gpu-document main { padding: 12px; }
+}
