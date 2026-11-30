@@ -79,21 +79,40 @@ class RaspberryPiStartupTests(unittest.TestCase):
             (root / "bin").mkdir()
             dist = PathDistribution(metadata)
             with patch.object(raspberry_pi, "distribution", return_value=dist), \
-                 patch.object(raspberry_pi.os, "execv") as execv:
-                for name in ("xtop-rpi", "xtop-rpi.exe"):
-                    with self.subTest(name=name):
-                        (metadata / "RECORD").write_text(f"../bin/{name},,\n")
-                        binary = (root / "bin" / name).resolve()
-                        binary.touch()
-                        raspberry_pi.run_dashboard(mock=True)
-                        execv.assert_called_once_with(binary, [str(binary), "--mock"])
-                        execv.reset_mock()
+                 patch.object(raspberry_pi.os, "execv") as execv, \
+                 patch.object(raspberry_pi.sys, "platform", "linux"):
+                (metadata / "RECORD").write_text("../bin/xtop-rpi,,\n")
+                binary = (root / "bin" / "xtop-rpi").resolve()
+                binary.touch()
+                raspberry_pi.run_dashboard(mock=True)
+                execv.assert_called_once_with(binary, [str(binary), "--mock"])
                 execv.side_effect = FileNotFoundError("binary missing")
                 with self.assertRaisesRegex(SystemExit, "Could not launch.*binary missing"):
                     raspberry_pi.run_dashboard()
                 (metadata / "RECORD").write_text("xtop/__main__.py,,\n")
                 with self.assertRaisesRegex(SystemExit, "does not include xtop-rpi"):
                     raspberry_pi.run_dashboard()
+
+    def test_windows_waits_for_the_executable_and_returns_its_status(self):
+        with TemporaryDirectory(prefix="xtop windows ") as directory:
+            root = Path(directory)
+            metadata = root / "site-packages" / "xtop-0.6.1.dist-info"
+            metadata.mkdir(parents=True)
+            binary = (root / "Scripts" / "xtop-rpi.exe").resolve()
+            binary.parent.mkdir()
+            binary.touch()
+            (metadata / "RECORD").write_text("../Scripts/xtop-rpi.exe,,\n")
+            with patch.object(raspberry_pi, "distribution", return_value=PathDistribution(metadata)), \
+                 patch.object(raspberry_pi.sys, "platform", "win32"), \
+                 patch.object(raspberry_pi.subprocess, "run") as run:
+                run.return_value.returncode = 7
+                with self.assertRaises(SystemExit) as raised:
+                    raspberry_pi.run_dashboard(mock=True)
+                self.assertEqual(raised.exception.code, 7)
+                run.assert_called_once_with([str(binary), "--mock"])
+                run.side_effect = PermissionError("access denied")
+                with self.assertRaisesRegex(SystemExit, "Could not launch.*access denied"):
+                    raspberry_pi.run_dashboard(mock=True)
 
 
 if __name__ == "__main__":

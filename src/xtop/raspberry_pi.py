@@ -1,6 +1,8 @@
 """Launch the packaged native Raspberry Pi dashboard."""
 
 import os
+import subprocess
+import sys
 from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 
@@ -29,6 +31,9 @@ def run_dashboard(mock: bool = False) -> None:
             if mock:
                 args.append("--mock")
             try:
+                # Windows has no in-place exec. Wait for the TUI and return its status.
+                if sys.platform == "win32":
+                    raise SystemExit(subprocess.run(args).returncode)
                 os.execv(binary, args)
             except OSError as exc:
                 raise SystemExit(f"Could not launch the Raspberry Pi dashboard: {exc}") from None
