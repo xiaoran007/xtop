@@ -104,7 +104,7 @@ def main(argv=None):
 
     if args.legacy:
         if args.mock_gpu:
-            print("--mock-gpu is only available with the Textual TUI.")
+            print("--mock-gpu is only available with the native NVIDIA dashboard.")
             sys.exit(2)
         if args.gpu:
             run_gpu_curses(args.log)
@@ -127,6 +127,18 @@ def main(argv=None):
         if is_raspberry_pi():
             run_dashboard()
             return
+
+    if args.mock_gpu or (os_name in ("linux", "windows") and (args.gpu or not args.npu)):
+        from .native import launch
+
+        if os_name == "linux" and not args.mock_gpu:
+            from .backend.gpu.jetson_platform import is_jetson_device
+
+            if is_jetson_device():
+                run_tui(args)
+                return
+        launch("xtop-nvidia", mock=args.mock_gpu)
+        return
 
     try:
         run_tui(args)
