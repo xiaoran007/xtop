@@ -63,6 +63,13 @@ impl History {
             .sample
     }
 
+    pub fn memory_capacity(&self) -> Option<u64> {
+        self.entries
+            .iter()
+            .rev()
+            .find_map(|entry| entry.sample.memory.map(|(_, total)| total))
+    }
+
     pub fn series(&self, metric: Metric<'_>) -> Vec<(f64, Option<f64>)> {
         let mut points = Vec::with_capacity(self.entries.len());
         let Some(last) = self.entries.back() else {
