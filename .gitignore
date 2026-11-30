@@ -50,6 +50,7 @@ htmlcov/
 .coverage
 .coverage.*
 .cache
+/native/target/
 nosetests.xml
 coverage.xml
 *.cover
