@@ -17,7 +17,7 @@ Its primary goal is to give cluster users an nvtop-like terminal experience that
 ![demo](https://files.catbox.moe/50g3uh.png)
 
 ## 0. Why this project
-There are many command-line based resource monitors, such as _htop_ and _nvtop_, but they are usually distributed through the system's package manager, which means that administrator privileges are required to install them. However, in most cases, asking administrators to install these programs is not a pleasant process. So a program implemented in **Python** and distributed using **pip** should be more useful (at least to me).
+xtop is distributed as a Python package so cluster users can install it in their own environment. Platform wheels include the native Raspberry Pi monitor alongside the existing Python dashboards.
 
 ## 1. Install
 ### 1.1 Install by pipx
@@ -27,6 +27,8 @@ You can install **xtop** by the following command:
 ```shell
 pipx install xtop
 ```
+
+You can also install the package with `uv tool install xtop`. To try the Raspberry Pi dashboard from this branch before release, pass the path of a wheel for your OS and architecture to either installer.
 
 ### 1.2 Install by pip
 In any case, pip is always available, so if you can't install this program using **pipx**, you can install **xtop** by the following command:
@@ -56,7 +58,7 @@ For example, use `-n` to open the NPU view:
 ```shell
 xtop -n
 ```
-Use the default Textual TUI:
+Open the default dashboard for this machine:
 ```shell
 xtop
 ```
@@ -80,6 +82,13 @@ Use simulated Nvidia GPU data for local UI development or demos:
 ```shell
 xtop --mock-gpu
 ```
+
+On Raspberry Pi OS, `xtop` opens the native CPU dashboard. Preview it with simulated Pi data on a development machine:
+
+```shell
+xtop --mock-rpi
+```
+
 The Textual UI loads hardware backends lazily, so a missing GPU or NPU dependency will not block unrelated startup paths.
 On Linux and Windows with Nvidia GPUs, the Textual TUI prioritizes the main deep-learning workflow:
 
@@ -106,6 +115,7 @@ More functionalities are under development.
 ## 4. Supported Hardware
 * **GPU**: NVIDIA GPUs (via NVML), NVIDIA Jetson devices (direct sysfs for JetPack 6 and older, NVML for JetPack 7 and newer)
 * **NPU**: Intel NPUs
+* **Raspberry Pi**: CPU dashboard for Raspberry Pi OS, initially targeting 64-bit ARM. The backend and TUI have been exercised with fixtures and an ARM64 Linux container. Physical-board verification is pending.
 
 ### 4.1 Nvidia Textual TUI focus
 The main Textual TUI path is optimized around **Linux / Windows + Nvidia GPU** monitoring in normal user space. In that path, xtop focuses on:
@@ -115,22 +125,32 @@ The main Textual TUI path is optimized around **Linux / Windows + Nvidia GPU** m
 * a multi-GPU overview plus selected-device details
 * responsive layouts that adapt to narrow and wide terminals
 
-The Textual UI is the default interface. The older curses UI remains available with `--legacy` for compatibility.
+The Textual UI is the default GPU interface. The older curses UI remains available with `--legacy` for compatibility.
+
+### 4.2 Raspberry Pi CPU dashboard
+
+The Rust collector samples total and per-core CPU utilization, used and total memory, load averages and CPU temperature once a second. The chart holds 60 samples. The first utilization reading appears after two samples of `/proc/stat`. Temperature comes from the kernel's `cpu-thermal` zone when available. Press `q` to exit.
+
+To check a physical board, run `xtop` as a normal user on 64-bit Raspberry Pi OS. Check the board name against `/proc/device-tree/model`, the load averages against `/proc/loadavg`, and the CPU meters in a second terminal under load.
 
 
 ## 5. Build from source
 ### 5.1 Build tools
-Make sure the following Python build tools are already installed.
-* setuptools
-* build
-* twine
+Building from source requires Rust 1.88 or newer, Cargo, and the Python `build` frontend in the project virtual environment. The build backend uses setuptools-rust. A matching prebuilt wheel includes the compiled executable.
 
 ### 5.2 Build package
 clone the project, and run:
 ```shell
-python -m build
+.venv/bin/python -m build
 ```
 After the build process, the source package and the binary whl package can be found in the dist folder.
+
+To develop the native dashboard directly, run:
+
+```shell
+cargo test --locked --manifest-path native/Cargo.toml
+cargo run --locked --manifest-path native/Cargo.toml -- --mock
+```
 
 ## 6. Important Note
 ### 6.1 Important note about Windows
