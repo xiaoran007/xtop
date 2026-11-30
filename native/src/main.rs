@@ -1,8 +1,9 @@
 mod collector;
+mod history;
 mod mock;
+mod refresh;
 mod ui;
 
-use std::collections::VecDeque;
 use std::env;
 use std::io::{self, IsTerminal};
 use std::process::ExitCode;
@@ -11,46 +12,53 @@ use std::time::{Duration, Instant};
 use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 
 use collector::{Collector, Snapshot};
+use history::{History, WINDOW};
+use refresh::RefreshMenu;
 
-const SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
-
-fn record_sample(history: &mut VecDeque<Option<f64>>, cpu: Option<f64>, missed: u64) {
-    // A delayed sample leaves a gap on the time axis, e.g. after system suspend.
-    let gaps = missed.min((ui::HISTORY_SAMPLES - 1) as u64) as usize;
-    let keep = ui::HISTORY_SAMPLES - 1 - gaps;
-    history.drain(..history.len().saturating_sub(keep));
-    history.extend(std::iter::repeat_n(None, gaps));
-    history.push_back(cpu);
-}
-
-fn monitor(
-    mut history: VecDeque<Option<f64>>,
-    mut sample: impl FnMut() -> io::Result<Snapshot>,
-) -> io::Result<()> {
+fn monitor(mock: bool, mut sample: impl FnMut(Duration) -> io::Result<Snapshot>) -> io::Result<()> {
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         return Err(io::Error::other(
             "the dashboard requires an interactive terminal",
         ));
     }
-    let mut snapshot = sample()?;
-    history.push_back(snapshot.cpu);
+    let mut history = History::default();
+    let start = if mock {
+        for second in 0..WINDOW.as_secs() {
+            let at = Duration::from_secs(second);
+            history.record(at, sample(at)?, false);
+        }
+        WINDOW
+    } else {
+        Duration::ZERO
+    };
+
+    let clock = Instant::now();
+    history.record(start, sample(start)?, false);
     let mut terminal = ratatui::try_init()?;
     let result = (|| {
-        let mut next_sample = Instant::now() + SAMPLE_INTERVAL;
+        let mut refresh = RefreshMenu::default();
+        let mut next_sample = refresh.interval();
         let mut redraw = true;
         loop {
-            if Instant::now() >= next_sample {
-                snapshot = sample()?;
-                let missed = next_sample.elapsed().as_secs();
-                record_sample(&mut history, snapshot.cpu, missed);
-                next_sample += Duration::from_secs(missed + 1);
+            let elapsed = clock.elapsed();
+            if elapsed >= next_sample {
+                let at = start + elapsed;
+                next_sample += refresh.interval();
+                let missed = elapsed >= next_sample;
+                if missed {
+                    next_sample = elapsed + refresh.interval();
+                }
+                history.record(at, sample(at)?, missed);
                 redraw = true;
             }
             if redraw {
-                terminal.draw(|frame| ui::draw(frame, &snapshot, &history))?;
+                terminal.draw(|frame| {
+                    ui::draw(frame, history.latest(), &history, refresh.label(), mock);
+                    refresh.draw(frame);
+                })?;
                 redraw = false;
             }
-            if event::poll(next_sample.saturating_duration_since(Instant::now()))? {
+            if event::poll(next_sample.saturating_sub(clock.elapsed()))? {
                 match event::read()? {
                     Event::Key(key) if key.kind == KeyEventKind::Press => {
                         if key.code == KeyCode::Char('q')
@@ -58,6 +66,11 @@ fn monitor(
                                 && key.modifiers.contains(KeyModifiers::CONTROL))
                         {
                             return Ok(());
+                        }
+                        let previous = refresh.interval();
+                        redraw = refresh.handle_key(key.code);
+                        if refresh.interval() != previous {
+                            next_sample = clock.elapsed() + refresh.interval();
                         }
                     }
                     Event::Resize(..) => redraw = true,
@@ -73,17 +86,10 @@ fn monitor(
 fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().skip(1).collect();
     let result = match args.as_slice() {
-        [] => Collector::new()
-            .and_then(|mut collector| monitor(VecDeque::new(), || collector.sample())),
-        [flag] if flag == "--mock" => {
-            let mut mock = mock::MockPi::default();
-            let history = (1..ui::HISTORY_SAMPLES)
-                .map(|_| mock.sample().cpu)
-                .collect();
-            monitor(history, || Ok(mock.sample()))
-        }
+        [] => Collector::new().and_then(|mut collector| monitor(false, |_| collector.sample())),
+        [flag] if flag == "--mock" => monitor(true, |at| Ok(mock::sample(at))),
         [flag] if flag == "--help" || flag == "-h" => {
-            println!("Usage: xtop-rpi [--mock]\n\nDisplay the Raspberry Pi CPU dashboard. Press q to quit.");
+            println!("Usage: xtop-rpi [--mock]\n\nDisplay the Raspberry Pi CPU dashboard. Press r to set the refresh interval or q to quit.");
             return ExitCode::SUCCESS;
         }
         _ => {
@@ -96,22 +102,4 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn late_samples_leave_gaps_in_the_visible_window() {
-        let mut history = VecDeque::from([Some(15.0)]);
-        record_sample(&mut history, Some(20.0), 2);
-        assert_eq!(history, [Some(15.0), None, None, Some(20.0)]);
-        record_sample(&mut history, Some(75.0), 120);
-        assert_eq!(history.len(), ui::HISTORY_SAMPLES);
-        assert_eq!(
-            history.iter().flatten().copied().collect::<Vec<_>>(),
-            [75.0]
-        );
-    }
 }
