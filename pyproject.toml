@@ -38,5 +38,10 @@ target = "xtop-rpi"
 path = "native/Cargo.toml"
 args = ["--locked"]
 
+[[tool.setuptools-rust.bins]]
+target = "xtop-nvidia"
+path = "native/Cargo.toml"
+args = ["--locked"]
+
 [project.scripts]
 xtop = "xtop.__main__:main"

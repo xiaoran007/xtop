@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from xtop import __main__ as cli, raspberry_pi
+from xtop import __main__ as cli, native, raspberry_pi
 
 
 class RaspberryPiStartupTests(unittest.TestCase):
@@ -36,22 +36,16 @@ class RaspberryPiStartupTests(unittest.TestCase):
                     launch.reset_mock()
             textual.assert_not_called()
 
-    def test_existing_targets_preserve_their_dispatch(self):
+    def test_npu_and_legacy_bypass_pi_detection(self):
         with patch.object(cli, "getOS", return_value="linux"), \
              patch.object(raspberry_pi, "is_raspberry_pi") as detect, \
              patch.object(cli, "run_tui") as textual, \
              patch.object(cli, "run_gpu_curses") as legacy:
-            for flags in (["--gpu"], ["--npu"], ["--mock-gpu"]):
-                with self.subTest(flags=flags):
-                    cli.main(flags)
-                    textual.assert_called_once()
-                    textual.reset_mock()
+            cli.main(["--npu"])
+            textual.assert_called_once()
             cli.main(["--legacy", "--gpu", "--log"])
             legacy.assert_called_once_with(True)
             detect.assert_not_called()
-            detect.return_value = False
-            cli.main([])
-            textual.assert_called_once()
 
     def test_mock_pi_works_on_all_platforms_without_board_detection(self):
         with patch.object(raspberry_pi, "run_dashboard") as launch, \
@@ -78,9 +72,9 @@ class RaspberryPiStartupTests(unittest.TestCase):
             metadata.mkdir(parents=True)
             (root / "bin").mkdir()
             dist = PathDistribution(metadata)
-            with patch.object(raspberry_pi, "distribution", return_value=dist), \
-                 patch.object(raspberry_pi.os, "execv") as execv, \
-                 patch.object(raspberry_pi.sys, "platform", "linux"):
+            with patch.object(native, "distribution", return_value=dist), \
+                 patch.object(native.os, "execv") as execv, \
+                 patch.object(native.sys, "platform", "linux"):
                 (metadata / "RECORD").write_text("../bin/xtop-rpi,,\n")
                 binary = (root / "bin" / "xtop-rpi").resolve()
                 binary.touch()
@@ -102,9 +96,9 @@ class RaspberryPiStartupTests(unittest.TestCase):
             binary.parent.mkdir()
             binary.touch()
             (metadata / "RECORD").write_text("../Scripts/xtop-rpi.exe,,\n")
-            with patch.object(raspberry_pi, "distribution", return_value=PathDistribution(metadata)), \
-                 patch.object(raspberry_pi.sys, "platform", "win32"), \
-                 patch.object(raspberry_pi.subprocess, "run") as run:
+            with patch.object(native, "distribution", return_value=PathDistribution(metadata)), \
+                 patch.object(native.sys, "platform", "win32"), \
+                 patch.object(native.subprocess, "run") as run:
                 run.return_value.returncode = 7
                 with self.assertRaises(SystemExit) as raised:
                     raspberry_pi.run_dashboard(mock=True)

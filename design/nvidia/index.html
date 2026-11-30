@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>xtop · NVIDIA layout review</title>
+  <link rel="stylesheet" href="preview.css">
+  <script defer src="samples.js"></script>
+  <script defer src="terminal.js"></script>
+  <script defer src="layouts.js"></script>
+  <script defer src="review.js"></script>
+</head>
+<body class="gpu-document">
+<main id="xtop-gpu-review" class="gpu-review">
+  <h1>NVIDIA dashboard layouts</h1>
+  <div class="gpu-controls">
+    <label>Layout <select data-control="variant">
+      <option value="classic">Classic overview</option>
+      <option value="fleet">Multi-GPU comparison</option>
+      <option value="jobs">My workloads</option>
+    </select></label>
+    <label>Terminal <select data-control="size">
+      <option value="80">80 × 24</option>
+      <option value="120" selected>120 × 30</option>
+    </select></label>
+    <label>Device <select data-control="gpu" aria-label="Selected GPU"></select></label>
+    <label>View <select data-control="page">
+      <option value="overview">Overview</option>
+      <option value="details">Device details</option>
+      <option value="processes">Device processes</option>
+      <option value="refresh">Refresh interval</option>
+    </select></label>
+  </div>
+  <div class="gpu-periods" hidden>
+    <label>Sampling interval <select data-control="period">
+      <option value="0">0.5s</option><option value="1">1s</option>
+      <option value="2">2s</option><option value="3">5s</option>
+    </select></label>
+    <button type="button" data-control="apply">Apply</button>
+    <button type="button" data-control="cancel">Cancel</button>
+  </div>
+  <div class="gpu-stage">
+    <section data-layout="classic" aria-label="Classic overview"></section>
+    <section data-layout="fleet" aria-label="Multi-GPU comparison" hidden></section>
+    <section data-layout="jobs" aria-label="My workloads" hidden></section>
+  </div>
+</main>
+</body>
+</html>
