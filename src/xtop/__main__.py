@@ -1,4 +1,3 @@
-import curses
 import argparse
 import sys
 
@@ -33,6 +32,8 @@ def run_tui(args):
 
 def run_gpu_curses(enable_log):
     """Run the legacy curses GPU UI with Jetson detection."""
+    import curses
+
     try:
         from .backend.gpu.jetson import JetsonGPU
 
@@ -55,6 +56,8 @@ def run_gpu_curses(enable_log):
 
 def run_npu_curses(enable_log):
     """Run the legacy curses NPU UI."""
+    import curses
+
     try:
         from .frontend.npu import NPU_UI
 
@@ -70,9 +73,10 @@ def build_arg_parser():
     parser.add_argument("-g", "--gpu", action="store_true", help="Monitoring the GPU")
     parser.add_argument("-n", "--npu", action="store_true", help="Monitoring the NPU (Not available on Windows)")
     parser.add_argument("-l", "--log", action="store_true", help="Create a log file with the legacy curses UI")
-    parser.add_argument("-t", "--tui", action="store_true", help="Use the modern Textual TUI (default)")
+    parser.add_argument("-t", "--tui", action="store_true", help="Use the default dashboard for this platform")
     parser.add_argument("--legacy", action="store_true", help="Use the legacy curses UI")
     parser.add_argument("--mock-gpu", action="store_true", help="Use simulated Nvidia GPU data for TUI development")
+    parser.add_argument("--mock-rpi", action="store_true", help="Preview the native Raspberry Pi dashboard with simulated data")
     parser.add_argument("-v", "--version", action="version", version=f"xtop version: {__version__}")
     return parser
 
@@ -85,6 +89,14 @@ def main(argv=None):
 
     parser = build_arg_parser()
     args = parser.parse_args(argv)
+
+    if args.mock_rpi:
+        if args.gpu or args.npu or args.mock_gpu or args.legacy or args.log:
+            parser.error("--mock-rpi cannot be combined with --gpu, --npu, --mock-gpu, --legacy, or --log")
+        from .raspberry_pi import run_dashboard
+
+        run_dashboard(mock=True)
+        return
 
     if args.mock_gpu and args.npu:
         print("--mock-gpu cannot be combined with --npu.")
@@ -108,6 +120,13 @@ def main(argv=None):
     if args.log:
         print("--log is only supported with --legacy for now.")
         sys.exit(2)
+
+    if os_name == "linux" and not (args.gpu or args.npu or args.mock_gpu):
+        from .raspberry_pi import is_raspberry_pi, run_dashboard
+
+        if is_raspberry_pi():
+            run_dashboard()
+            return
 
     try:
         run_tui(args)
