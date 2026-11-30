@@ -1,8 +1,8 @@
-use std::time::{SystemTime, UNIX_EPOCH};
+use xtop_rpi::widgets::{bold, clock, pair, panel, spark, split_x, split_y, BORDER, TEXT};
 
 use ratatui::{
     layout::{Constraint, Layout, Margin, Rect},
-    style::{Color, Modifier, Style},
+    style::{Color, Style},
     symbols::Marker,
     text::{Line, Span},
     widgets::{Axis, Block, Chart, Dataset, GraphType, LineGauge, Paragraph},
@@ -14,16 +14,10 @@ use crate::{
     history::{History, Metric, WINDOW},
 };
 
-const BORDER: Color = Color::Rgb(79, 143, 104);
-const TEXT: Color = Color::Rgb(215, 215, 215);
 const MUTED: Color = Color::Rgb(161, 170, 163);
 const CPU: Color = Color::Rgb(56, 216, 232);
 const MEMORY: Color = Color::Rgb(216, 196, 90);
 const TEMPERATURE: Color = Color::Rgb(120, 217, 139);
-
-fn bold(color: Color) -> Style {
-    Style::default().fg(color).add_modifier(Modifier::BOLD)
-}
 
 fn percent(value: Option<f64>) -> String {
     value.map_or_else(|| "n/a".into(), |v| format!("{v:.0}%"))
@@ -44,53 +38,6 @@ fn memory(value: Option<u64>, total: Option<u64>) -> String {
 
 fn temp(value: Option<f64>) -> String {
     value.map_or_else(|| "n/a".into(), |v| format!("{v:.1}°C"))
-}
-
-fn panel(frame: &mut Frame, area: Rect, title: &str) -> Rect {
-    let block = Block::bordered()
-        .border_style(BORDER)
-        .title(Span::styled(format!(" {title} "), bold(TEXT)));
-    let content = block.inner(area);
-    frame.render_widget(block, area);
-    content
-}
-
-fn split_x(area: Rect, left: u16) -> (Rect, Rect) {
-    let width = left.min(area.width);
-    (
-        Rect::new(area.x, area.y, width, area.height),
-        Rect::new(area.x + width, area.y, area.width - width, area.height),
-    )
-}
-
-fn split_y(area: Rect, top: u16) -> (Rect, Rect) {
-    let height = top.min(area.height);
-    (
-        Rect::new(area.x, area.y, area.width, height),
-        Rect::new(area.x, area.y + height, area.width, area.height - height),
-    )
-}
-
-// Keep the value visible even when a narrow terminal truncates the label.
-fn pair(frame: &mut Frame, area: Rect, label: &str, value: &str, color: Color) {
-    let right = Line::styled(value, color);
-    let (left, right_area) = split_x(area, area.width.saturating_sub(right.width() as u16));
-    frame.render_widget(Line::styled(label, TEXT), left);
-    frame.render_widget(right.right_aligned(), right_area);
-}
-
-fn clock() -> String {
-    let seconds = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs()
-        % 86_400;
-    format!(
-        "{:02}:{:02}:{:02} UTC",
-        seconds / 3600,
-        seconds / 60 % 60,
-        seconds % 60
-    )
 }
 
 pub fn draw(
@@ -231,42 +178,6 @@ fn compact(frame: &mut Frame, area: Rect, sample: &Snapshot, history: &History) 
             CPU,
         );
     }
-}
-
-// Map the 60 seconds to the available cells. Multiple readings in one cell retain
-// the peak; interpolation between adjacent valid readings keeps slower cadences legible.
-fn spark(frame: &mut Frame, area: Rect, series: &[(f64, Option<f64>)], max: f64, color: Color) {
-    let width = usize::from(area.width);
-    if width == 0 {
-        return;
-    }
-    let mut bins: Vec<Option<f64>> = vec![None; width];
-    let mut previous: Option<(usize, f64)> = None;
-    for &(time, value) in series {
-        let Some(v) = value else {
-            previous = None;
-            continue;
-        };
-        let column = ((time / WINDOW.as_secs_f64() + 1.).clamp(0., 1.) * (width - 1) as f64).round()
-            as usize;
-        if let Some((old, old_value)) = previous {
-            for (i, bin) in bins.iter_mut().enumerate().take(column).skip(old + 1) {
-                *bin = Some(old_value + (v - old_value) * (i - old) as f64 / (column - old) as f64);
-            }
-        }
-        bins[column] = Some(bins[column].map_or(v, |a| a.max(v)));
-        previous = Some((column, v));
-    }
-    const BARS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
-    let text: String = bins
-        .into_iter()
-        .map(|v| {
-            v.map_or(' ', |v| {
-                BARS[((v / max).clamp(0., 1.) * 7.).round() as usize]
-            })
-        })
-        .collect();
-    frame.render_widget(Line::styled(text, color), area);
 }
 
 fn draw_history(frame: &mut Frame, area: Rect, sample: &Snapshot, history: &History) {

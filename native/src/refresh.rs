@@ -31,6 +31,10 @@ impl Default for RefreshMenu {
 }
 
 impl RefreshMenu {
+    pub fn is_open(&self) -> bool {
+        self.cursor.is_some()
+    }
+
     pub fn interval(&self) -> Duration {
         OPTIONS[self.active].1
     }

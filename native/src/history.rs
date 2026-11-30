@@ -1,9 +1,9 @@
-use std::collections::VecDeque;
 use std::time::Duration;
+use xtop_rpi::timeline::Timeline;
 
 use crate::collector::Snapshot;
 
-pub const WINDOW: Duration = Duration::from_secs(60);
+pub use xtop_rpi::WINDOW;
 
 #[derive(Clone, Copy)]
 pub enum Metric<'a> {
@@ -24,71 +24,32 @@ impl Metric<'_> {
     }
 }
 
-struct Entry {
-    at: Duration,
-    // CPU percentages describe the interval ending at this observation.
-    // The first observation and the first one after a missed poll have no weight.
-    interval: Option<Duration>,
-    sample: Snapshot,
-}
-
 #[derive(Default)]
-pub struct History {
-    entries: VecDeque<Entry>,
-}
+pub struct History(Timeline<Snapshot>);
 
 impl History {
     pub fn record(&mut self, at: Duration, sample: Snapshot, missed: bool) {
-        let interval = self
-            .entries
-            .back()
-            .filter(|_| !missed)
-            .map(|last| at - last.at);
-        let start = at.saturating_sub(WINDOW);
-        while self.entries.front().is_some_and(|entry| entry.at < start) {
-            self.entries.pop_front();
-        }
-        self.entries.push_back(Entry {
-            at,
-            interval,
-            sample,
-        });
+        self.0.record(at, sample, missed);
     }
 
     pub fn latest(&self) -> &Snapshot {
-        &self
-            .entries
-            .back()
-            .expect("a dashboard requires a sample")
-            .sample
+        self.0.latest()
     }
 
     pub fn memory_capacity(&self) -> Option<u64> {
-        self.entries
+        self.0
+            .entries
             .iter()
             .rev()
             .find_map(|entry| entry.sample.memory.map(|(_, total)| total))
     }
 
     pub fn series(&self, metric: Metric<'_>) -> Vec<(f64, Option<f64>)> {
-        let mut points = Vec::with_capacity(self.entries.len());
-        let Some(last) = self.entries.back() else {
-            return points;
-        };
-        for entry in &self.entries {
-            let x = -(last.at - entry.at).as_secs_f64();
-            if entry.interval.is_none() {
-                if let Some(&(previous_x, Some(_))) = points.last() {
-                    points.push(((previous_x + x) / 2.0, None));
-                }
-            }
-            points.push((x, metric.value(&entry.sample)));
-        }
-        points
+        self.0.series(|snapshot| metric.value(snapshot))
     }
 
     pub fn core_summary(&self, name: &str) -> (Option<f64>, Option<f64>) {
-        let Some(last) = self.entries.back() else {
+        let Some(last) = self.0.entries.back() else {
             return (None, None);
         };
         let start = last.at.saturating_sub(WINDOW);
@@ -97,7 +58,7 @@ impl History {
         let mut seconds = 0.0;
         let mut peak: Option<f64> = None;
         let mut count = 0;
-        for entry in &self.entries {
+        for entry in &self.0.entries {
             if let Some(value) = metric.value(&entry.sample) {
                 let weight = entry
                     .interval
