@@ -12,12 +12,10 @@
 xtop is a pure user-space command-line hardware monitoring tool for CPU, GPU, and NPU devices.
 Its primary goal is to give cluster users an nvtop-like terminal experience that can be installed from a Python environment with `pip` or `pipx`, without requiring sudo or a system package manager.
 
-<!-- ![demo](https://files.catbox.moe/fb9ryz.jpg)
-![demo](https://files.catbox.moe/ynikkp.png) -->
-![demo](https://files.catbox.moe/50g3uh.png)
+![Native NVIDIA classic overview showing four simulated GPUs and current-user processes](docs/images/nvidia-classic.png)
 
 ## 0. Why this project
-xtop is distributed as a Python package so cluster users can install it in their own environment. Platform wheels include the native Raspberry Pi monitor alongside the existing Python dashboards.
+xtop is distributed as a Python package so cluster users can install it in their own environment. Platform wheels include the native NVIDIA and Raspberry Pi monitors alongside the Python dashboards.
 
 ## 1. Install
 ### 1.1 Install by pipx
@@ -28,7 +26,7 @@ You can install **xtop** by the following command:
 pipx install xtop
 ```
 
-You can also install the package with `uv tool install xtop`. To try the Raspberry Pi dashboard from this branch before release, pass the path of a wheel for your OS and architecture to either installer.
+You can also install the package with `uv tool install xtop`. To try this branch before release, pass the path of a wheel for your OS and architecture to either installer.
 
 ### 1.2 Install by pip
 In any case, pip is always available, so if you can't install this program using **pipx**, you can install **xtop** by the following command:
@@ -89,13 +87,7 @@ On Raspberry Pi OS, `xtop` opens the native CPU dashboard. Preview it with simul
 xtop --mock-rpi
 ```
 
-The Textual UI loads hardware backends lazily, so a missing GPU or NPU dependency will not block unrelated startup paths.
-On Linux and Windows with Nvidia GPUs, the Textual TUI prioritizes the main deep-learning workflow:
-
-* current-user GPU processes
-* GPU clocks, P-State and PCIe throughput
-* a multi-GPU overview with selected-device details
-* terminal-size-aware layout that compresses or expands sections automatically
+On Linux and Windows with an NVIDIA GPU, `xtop` opens the Rust dashboard and reads the installed driver's NVML library. Jetson and Intel NPU sessions use their platform-specific backends. The simulated dashboard also runs on macOS.
 
 For more command line flags, see:
 ```shell
@@ -117,15 +109,22 @@ More functionalities are under development.
 * **NPU**: Intel NPUs
 * **Raspberry Pi**: CPU dashboard for Raspberry Pi OS, initially targeting 64-bit ARM. The backend and TUI have been exercised with fixtures and an ARM64 Linux container. Physical-board verification is pending.
 
-### 4.1 Nvidia Textual TUI focus
-The main Textual TUI path is optimized around **Linux / Windows + Nvidia GPU** monitoring in normal user space. In that path, xtop focuses on:
+### 4.1 NVIDIA classic overview
 
-* device-level status such as utilization, memory, power, temperature, clocks and PCIe throughput
-* current-user GPU process visibility for training and inference workloads
-* a multi-GPU overview plus selected-device details
-* responsive layouts that adapt to narrow and wide terminals
+At 80×24 or larger, the overview shows GPU cards at the top, the selected device's last 60 seconds of utilization, VRAM, power and temperature in the middle, and your GPU processes at the bottom. Switch cards to inspect an individual device. Smaller terminals show a compact summary. Live histories start with the first observation. Unsupported readings appear as `n/a`.
 
-The Textual UI is the default GPU interface. The older curses UI remains available with `--legacy` for compatibility.
+| Key | Action |
+| --- | --- |
+| `1`–`9`, `←` / `→`, `j` / `k` | Select a GPU. The arrows and letter keys cycle through all devices. |
+| `g` / `d` / `p` | Open the overview, device details or the selected GPU's current-user processes. |
+| `↑` / `↓`, `PgUp` / `PgDn`, `Home` / `End` | Select a process on the processes page to inspect its command. |
+| `s` | Switch between Braille lines and block graphs. |
+| `r` | Choose 0.5, 1, 2 or 5 seconds for sampling and rendering. Use the arrows, then `Enter` to apply or `Esc` to cancel. The default is 1 second. |
+| `q` | Quit. |
+
+Device details include driver and CUDA versions, compute capability, clocks, P-state, fan, PCIe link and throughput, ECC errors and performance limits where available. The process table covers compute, graphics and MPS clients owned by the account running xtop. On Windows WDDM, the driver can report a process without reporting its GPU memory allocation. The curses UI and CSV logging are available with `xtop --legacy -g` and `xtop --legacy -g --log`.
+
+To verify live collection, run `xtop -g` alongside `nvidia-smi` on Linux or in Windows Terminal with an NVIDIA driver installed. Start a GPU workload under the same account, compare the utilization and VRAM readings, and check its PID on the `p` page.
 
 ### 4.2 Raspberry Pi CPU dashboard
 
@@ -138,7 +137,7 @@ To check a physical board, run `xtop` as a normal user on 64-bit Raspberry Pi OS
 
 ## 5. Build from source
 ### 5.1 Build tools
-Building from source requires Rust 1.88 or newer, Cargo, and the Python `build` frontend in the project virtual environment. The build backend uses setuptools-rust. A matching prebuilt wheel includes the compiled executable.
+Building from source requires Rust 1.88 or newer, Cargo, and the Python `build` frontend in the project virtual environment. The build backend uses setuptools-rust. A matching prebuilt wheel includes both compiled executables.
 
 ### 5.2 Build package
 clone the project, and run:
@@ -151,7 +150,8 @@ To develop the native dashboard directly, run:
 
 ```shell
 cargo test --locked --manifest-path native/Cargo.toml
-cargo run --locked --manifest-path native/Cargo.toml -- --mock
+cargo run --locked --manifest-path native/Cargo.toml --bin xtop-nvidia -- --mock
+cargo run --locked --manifest-path native/Cargo.toml --bin xtop-rpi -- --mock
 ```
 
 ## 6. Important Note
