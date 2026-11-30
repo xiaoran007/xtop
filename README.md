@@ -129,7 +129,9 @@ The Textual UI is the default GPU interface. The older curses UI remains availab
 
 ### 4.2 Raspberry Pi CPU dashboard
 
-The Rust collector samples total and per-core CPU utilization, used and total memory, load averages and CPU temperature once a second. The chart holds 60 samples. The first utilization reading appears after two samples of `/proc/stat`. Temperature comes from the kernel's `cpu-thermal` zone when available. Press `q` to exit.
+The classic overview shows a card for each CPU core above the CPU and memory history. Board details show CPU temperature, load averages and memory usage. The first utilization reading appears after two samples of `/proc/stat`. Temperature comes from the kernel's `cpu-thermal` zone when available.
+
+Press `r` to choose a refresh interval of 0.5, 1, 2 or 5 seconds. Use the arrow keys and press `Enter` to apply or `Esc` to cancel. The interval controls live sampling and display updates for the current session. The default is one second, and the charts always cover the last 60 seconds. Press `q` to quit.
 
 To check a physical board, run `xtop` as a normal user on 64-bit Raspberry Pi OS. Check the board name against `/proc/device-tree/model`, the load averages against `/proc/loadavg`, and the CPU meters in a second terminal under load.
 
