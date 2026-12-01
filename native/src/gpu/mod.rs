@@ -1,3 +1,7 @@
+#[cfg(any(target_os = "linux", all(test, unix)))]
+pub mod jetson;
+#[cfg(any(target_os = "linux", all(test, unix)))]
+mod jetson_process;
 pub mod mock;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub mod nvml;
@@ -14,6 +18,14 @@ pub struct Process {
     pub name: String,
     pub command: String,
     pub memory: Option<u64>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct JetsonInfo {
+    pub rail: Option<String>,
+    pub power_mode: Option<String>,
+    pub shared_ram: bool,
+    pub sysfs: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -47,6 +59,7 @@ pub struct Gpu {
     pub ecc_errors: Option<u64>,
     pub performance_cap: Option<String>,
     pub processes: Option<Vec<Process>>,
+    pub jetson: Option<JetsonInfo>,
 }
 
 #[derive(Clone, Copy)]

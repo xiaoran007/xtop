@@ -64,9 +64,48 @@ pub fn sample(at: Duration) -> Vec<Gpu> {
                 ecc_errors: Some(0),
                 performance_cap: Some("None".into()),
                 processes: Some(processes),
+                jetson: None,
             }
         })
         .collect()
+}
+
+pub fn jetson(at: Duration) -> Vec<Gpu> {
+    let t = at.as_secs_f64();
+    let load = (52. + 28. * (t / 5.).sin() + 11. * (t / 1.7).sin()) as u32;
+    let total = 8 << 30;
+    let used = ((3.2 + 0.35 * (t / 8.).sin()) * (1_u64 << 30) as f64) as u64;
+    vec![Gpu {
+        name: "Jetson Orin Nano".into(),
+        driver: Some("L4T 36.4.3".into()),
+        cuda: Some("12.6".into()),
+        compute_capability: Some("8.7".into()),
+        utilization: Some(load),
+        memory_used: Some(used),
+        memory_total: Some(total),
+        memory_free: Some(total - used),
+        power: Some(3.5 + 0.065 * f64::from(load)),
+        temperature: Some(39 + load / 8),
+        graphics_clock: Some(306 + 3 * load),
+        memory_clock: Some(2133),
+        fan: Some(32),
+        fan_rpm: Some(1500),
+        uptime: Some(3700 + t as u64),
+        processes: Some(vec![Process {
+            pid: 24161,
+            kind: "jetson".into(),
+            name: "python".into(),
+            command: "python inference.py --camera 0".into(),
+            memory: None,
+        }]),
+        jetson: Some(super::JetsonInfo {
+            rail: Some("VDD_IN".into()),
+            power_mode: Some("15W".into()),
+            shared_ram: true,
+            sysfs: true,
+        }),
+        ..Gpu::default()
+    }]
 }
 
 #[cfg(test)]

@@ -76,6 +76,7 @@ def build_arg_parser():
     parser.add_argument("-t", "--tui", action="store_true", help="Use the default dashboard for this platform")
     parser.add_argument("--legacy", action="store_true", help="Use the legacy curses UI")
     parser.add_argument("--mock-gpu", action="store_true", help="Use simulated Nvidia GPU data for TUI development")
+    parser.add_argument("--mock-jetson", action="store_true", help="Preview the native Jetson GPU dashboard with simulated data")
     parser.add_argument("--mock-rpi", action="store_true", help="Preview the native Raspberry Pi dashboard with simulated data")
     parser.add_argument("-v", "--version", action="version", version=f"xtop version: {__version__}")
     return parser
@@ -89,6 +90,14 @@ def main(argv=None):
 
     parser = build_arg_parser()
     args = parser.parse_args(argv)
+
+    if args.mock_jetson:
+        if args.mock_gpu or args.mock_rpi or args.legacy or args.log or args.npu:
+            parser.error("--mock-jetson cannot be combined with --mock-gpu, --mock-rpi, --legacy, --log, or --npu")
+        from .native import launch
+
+        launch("xtop-nvidia", options=("--mock-jetson",))
+        return
 
     if args.mock_rpi:
         if args.gpu or args.npu or args.mock_gpu or args.legacy or args.log:
@@ -131,12 +140,6 @@ def main(argv=None):
     if args.mock_gpu or (os_name in ("linux", "windows") and (args.gpu or not args.npu)):
         from .native import launch
 
-        if os_name == "linux" and not args.mock_gpu:
-            from .backend.gpu.jetson_platform import is_jetson_device
-
-            if is_jetson_device():
-                run_tui(args)
-                return
         launch("xtop-nvidia", mock=args.mock_gpu)
         return
 
