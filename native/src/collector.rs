@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use xtop_rpi::linux::memory_kib;
 
 #[derive(Debug)]
 pub struct Snapshot {
@@ -96,7 +97,7 @@ impl Collector {
         self.previous = current;
         let memory = fs::read_to_string(self.proc_dir.join("meminfo"))
             .ok()
-            .and_then(|v| parse_memory(&v));
+            .and_then(|v| memory_kib(&v));
         let load = fs::read_to_string(self.proc_dir.join("loadavg"))
             .ok()
             .and_then(|v| parse_load(&v));
@@ -139,19 +140,6 @@ fn busy_percent(before: &Ticks, after: &Ticks) -> Option<f64> {
         }
     }
     (total > 0).then(|| 100.0 * busy as f64 / total as f64)
-}
-
-fn parse_memory(text: &str) -> Option<(u64, u64)> {
-    let kib = |key: &str| -> Option<u64> {
-        let mut fields = text
-            .lines()
-            .find_map(|line| line.strip_prefix(key))?
-            .split_ascii_whitespace();
-        let value = fields.next()?.parse().ok()?;
-        (fields.next() == Some("kB")).then_some(value)
-    };
-    let total = kib("MemTotal:")?;
-    (total > 0).then_some((total.checked_sub(kib("MemAvailable:")?)?, total))
 }
 
 fn parse_load(text: &str) -> Option<[f64; 3]> {
@@ -281,7 +269,7 @@ mod tests {
         let recovered = collector.sample().unwrap();
         assert_eq!(recovered.cpu, Some(50.0));
         assert_eq!(recovered.cores[0].1, None);
-        assert_eq!(parse_memory("MemTotal: 10 kB\nMemAvailable: 11 kB"), None);
+        assert_eq!(memory_kib("MemTotal: 10 kB\nMemAvailable: 11 kB"), None);
         assert_eq!(parse_load("0.1 NaN 3.0"), None);
     }
 
