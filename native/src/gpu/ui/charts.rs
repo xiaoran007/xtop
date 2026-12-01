@@ -6,12 +6,15 @@ use ratatui::{
     Frame,
 };
 
-use super::{gib, unit, watts, Gpu, Metric, State, MUTED, TEMP, UTIL, VRAM, WATTS};
+use super::{
+    gib, memory_labels, power_label, power_reading, unit, Gpu, Metric, State, MUTED, TEMP, UTIL,
+    VRAM, WATTS,
+};
 use crate::widgets::{pair, spark_bins, split_x, split_y};
 
-type Reading = (&'static str, String, Metric, Option<f64>, Color);
+type Reading<'a> = (&'a str, String, Metric, Option<f64>, Color);
 
-pub(super) fn readings(gpu: &Gpu) -> [Reading; 4] {
+pub(super) fn readings(gpu: &Gpu) -> [Reading<'_>; 4] {
     [
         (
             "Utilization",
@@ -21,15 +24,15 @@ pub(super) fn readings(gpu: &Gpu) -> [Reading; 4] {
             UTIL,
         ),
         (
-            "VRAM used",
+            memory_labels(gpu).1,
             gib(gpu.memory_used),
             Metric::Memory,
             gpu.memory_total.map(|n| n as f64),
             VRAM,
         ),
         (
-            "Power",
-            watts(gpu.power),
+            power_label(gpu),
+            power_reading(gpu),
             Metric::Power,
             gpu.power_limit,
             WATTS,

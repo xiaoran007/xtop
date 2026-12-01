@@ -20,6 +20,15 @@ fn command(p: &Process) -> &str {
     }
 }
 
+fn allocation_column(gpu: &Gpu) -> Option<&'static str> {
+    match &gpu.jetson {
+        // Device FDs identify clients but carry no allocation size.
+        Some(board) if board.sysfs => None,
+        Some(_) => Some("GPU alloc"),
+        None => Some("VRAM"),
+    }
+}
+
 pub(super) fn overview(frame: &mut Frame, area: Rect, gpu: &Gpu) {
     table(frame, area, gpu, None);
 }
@@ -39,10 +48,15 @@ pub(super) fn page(frame: &mut Frame, area: Rect, gpu: &Gpu, scroll: usize) {
     let inner = panel(frame, detail, &format!("COMMAND DETAILS  /  PID {}", p.pid))
         .inner(Margin::new(1, 0));
     let (title, body) = split_y(inner, 1);
+    let attributes = if allocation_column(gpu).is_some() {
+        format!("   {}   {}", p.kind, gib(p.memory))
+    } else {
+        format!("   {}", p.kind)
+    };
     frame.render_widget(
         Line::from(vec![
             Span::styled(p.name.as_str(), bold(SELECTED)),
-            Span::styled(format!("   {}   {}", p.kind, gib(p.memory)), MUTED),
+            Span::styled(attributes, MUTED),
         ]),
         title,
     );
@@ -97,11 +111,13 @@ fn table(frame: &mut Frame, area: Rect, gpu: &Gpu, cursor: Option<usize>) {
         headers.push(Cell::from("TYPE"));
         widths.push(Constraint::Length(10));
     }
-    headers.extend([
-        Cell::from("COMMAND"),
-        Cell::from(Line::from("VRAM").right_aligned()),
-    ]);
-    widths.extend([Constraint::Fill(1), Constraint::Length(9)]);
+    headers.push(Cell::from("COMMAND"));
+    widths.push(Constraint::Fill(1));
+    let allocation = allocation_column(gpu);
+    if let Some(label) = allocation {
+        headers.push(Cell::from(Line::from(label).right_aligned()));
+        widths.push(Constraint::Length(9));
+    }
 
     let entries = rows
         .iter()
@@ -123,9 +139,11 @@ fn table(frame: &mut Frame, area: Rect, gpu: &Gpu, cursor: Option<usize>) {
                 cells.push(Cell::from(p.kind.as_str()));
             }
             cells.push(Cell::from(command(p)));
-            cells.push(Cell::from(
-                Line::styled(gib(p.memory), VRAM).right_aligned(),
-            ));
+            if allocation.is_some() {
+                cells.push(Cell::from(
+                    Line::styled(gib(p.memory), VRAM).right_aligned(),
+                ));
+            }
             Row::new(cells).style(if selected {
                 bold(SELECTED)
             } else {

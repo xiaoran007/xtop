@@ -12,7 +12,7 @@ use ratatui::{
     Frame,
 };
 
-use super::{Gpu, Metric, Page, State};
+use super::{Gpu, JetsonInfo, Metric, Page, State};
 use crate::widgets::{bold, pair, panel, spark, split_x, split_y};
 
 const TEXT: Color = Color::Rgb(220, 231, 223);
@@ -37,6 +37,38 @@ fn watts(value: Option<f64>) -> String {
     value.map_or_else(|| NA.into(), |w| format!("{w:.0} W"))
 }
 
+fn power_reading(gpu: &Gpu) -> String {
+    if gpu.jetson.is_some() {
+        gpu.power.map_or_else(|| NA.into(), |w| format!("{w:.1} W"))
+    } else {
+        watts(gpu.power)
+    }
+}
+
+fn power_label(gpu: &Gpu) -> &str {
+    let Some(jetson) = &gpu.jetson else {
+        return "Power";
+    };
+    match jetson.rail.as_deref() {
+        Some("VDD_IN" | "POM_5V_IN") => "Board input",
+        Some("VDD_CPU_GPU_CV") => "CPU+GPU+CV",
+        Some("VDD_CPU_GPU") => "CPU+GPU",
+        Some("VDD_GPU_SOC") => "GPU+SoC",
+        Some("VDD_GPU" | "GPU" | "VDD_SYS_GPU" | "POM_5V_GPU") => "GPU rail",
+        Some(label) => label,
+        None if jetson.sysfs => "Rail power",
+        None => "NVML power",
+    }
+}
+
+fn memory_labels(gpu: &Gpu) -> (&'static str, &'static str) {
+    match &gpu.jetson {
+        Some(jetson) if jetson.shared_ram => ("System RAM", "Host RAM used"),
+        Some(_) => ("GPU memory", "GPU memory used"),
+        None => ("VRAM", "VRAM used"),
+    }
+}
+
 fn name(gpu: &Gpu) -> &str {
     gpu.name.strip_prefix("NVIDIA ").unwrap_or(&gpu.name)
 }
@@ -54,14 +86,25 @@ pub fn draw(frame: &mut Frame, state: &State, interval: &str, mock: bool) {
         frame.render_widget(Line::from("No NVIDIA GPUs available."), body);
         return;
     };
-    let source = if mock { "Simulated" } else { "NVML" };
+    let platform = if gpu.jetson.is_some() {
+        "Jetson"
+    } else {
+        "NVIDIA"
+    };
+    let source = if mock {
+        "Simulated"
+    } else if gpu.jetson.as_ref().is_some_and(|board| board.sysfs) {
+        "sysfs"
+    } else {
+        "NVML"
+    };
     let status = format!("{source}  ·  {interval} ");
     let (title, info) = split_x(header, header.width.saturating_sub(status.len() as u16));
     frame.render_widget(
         Line::from(vec![
             Span::styled(" xtop  ", bold(UTIL)),
             Span::styled(
-                format!("NVIDIA / GPU {}  {}", gpu.index, name(gpu)),
+                format!("{platform} / GPU {}  {}", gpu.index, name(gpu)),
                 bold(TEXT),
             ),
         ]),
@@ -194,7 +237,7 @@ fn switcher(frame: &mut Frame, area: Rect, state: &State, wide: bool) {
         } else {
             format!("{used}/{cap}{}", if wide { " GiB" } else { "G" })
         };
-        pair(frame, memory_row, "VRAM", &memory, VRAM);
+        pair(frame, memory_row, memory_labels(g).0, &memory, VRAM);
     }
 }
 
