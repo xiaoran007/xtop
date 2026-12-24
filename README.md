@@ -164,18 +164,6 @@ cargo run --locked --manifest-path native/Cargo.toml --bin xtop-nvidia -- --mock
 cargo run --locked --manifest-path native/Cargo.toml --bin xtop-rpi -- --mock
 ```
 
-### 5.3 CI and releases
-
-[CI](https://github.com/xiaoran007/xtop/actions/workflows/ci.yml) runs on every push to `main` and on demand from **Actions → CI → Run workflow**. It builds one source distribution, then builds and installs wheels from that archive on Linux x86-64 and ARM64 (glibc 2.28+), Windows x64 and macOS ARM64 (11+). It runs the Rust and Python suites, checks the installed commands and package metadata, and saves all five files in the `packages` artifact. CI has read-only repository access.
-
-Before the first release, restrict the GitHub `pypi` environment to the `main` branch. In [PyPI's xtop publishing settings](https://pypi.org/manage/project/xtop/settings/publishing/), add a [GitHub Trusted Publisher](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) with owner `xiaoran007`, repository `xtop`, workflow filename `release.yml` and environment `pypi`. The release workflow uses GitHub's short-lived identity. Its bot needs permission to push version commits to `main` and create tags.
-
-1. Open **[Actions → Release](https://github.com/xiaoran007/xtop/actions/workflows/release.yml) → Run workflow**. Select `main` and enter a stable version such as `0.7.0`.
-2. The workflow synchronizes the Python package, CLI, Cargo manifest and lockfile in one commit. It runs CI against that exact commit, tags it with the version number and uploads the checked packages to a draft GitHub Release.
-3. The workflow publishes the same files to PyPI, verifies their SHA-256 digests, then makes the GitHub Release public.
-
-Use **Re-run failed jobs** on the original run to resume a partial publication with the same files. If a build needs a code fix before tagging, merge the fix and run Release again with the same unpublished version.
-
 ## 6. Important Note
 ### 6.1 Important note about Windows
 Python standard package **curses** does not support Windows, so we need **windows-curses** to run **xtop** on Windows. This package should be installed automatically when you install **xtop**. If you encounter any problems, you can install it manually by the following command:
