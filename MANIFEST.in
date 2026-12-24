@@ -1,2 +1,3 @@
 include native/Cargo.toml native/Cargo.lock
 recursive-include native/src *.rs
+include scripts/release_version.py
