@@ -74,6 +74,16 @@ impl Collector {
         let mut gpus = self.devices.clone();
         let uptime = System::uptime();
         let mut lists = Vec::with_capacity(gpus.len());
+        let system_memory = if gpus
+            .iter()
+            .any(|g| g.jetson.as_ref().is_some_and(|j| j.shared_ram))
+        {
+            std::fs::read_to_string("/proc/meminfo")
+                .ok()
+                .and_then(|text| xtop_rpi::linux::memory_bytes(&text))
+        } else {
+            None
+        };
         for gpu in &mut gpus {
             let device = self
                 .nvml
@@ -89,7 +99,12 @@ impl Collector {
                 }
                 Err(_) => None,
             };
-            if let Some((used, total, free)) = memory(&self.nvml, &device) {
+            let sizes = if gpu.jetson.as_ref().is_some_and(|j| j.shared_ram) {
+                system_memory
+            } else {
+                memory(&self.nvml, &device)
+            };
+            if let Some((used, total, free)) = sizes {
                 gpu.memory_used = available_bytes(used);
                 gpu.memory_total = available_bytes(total);
                 gpu.memory_free = available_bytes(free);
@@ -141,6 +156,44 @@ impl Collector {
         }
         Ok(gpus)
     }
+
+    #[cfg(target_os = "linux")]
+    pub fn identify_jetson(&mut self, l4t: Option<&str>, mode: Option<&str>) -> io::Result<()> {
+        for gpu in &mut self.devices {
+            // NVML can also enumerate a PCIe GPU attached to the carrier.
+            if !is_thor_gpu(&gpu.name) {
+                continue;
+            }
+            let device = self
+                .nvml
+                .device_by_index(gpu.index)
+                .map_err(io::Error::other)?;
+            // Pick a memory source once so a transient unavailable reading cannot
+            // mix system-wide and driver-accounted usage in the same 60-second chart.
+            let has_capacity = memory(&self.nvml, &device)
+                .and_then(|(_, total, _)| available_bytes(total))
+                .is_some_and(|total| total > 0);
+            gpu.jetson = Some(super::JetsonInfo {
+                rail: None,
+                power_mode: mode.map(str::to_owned),
+                shared_ram: !has_capacity,
+                sysfs: false,
+            });
+            if let Some(l4t) = l4t {
+                gpu.driver = Some(match gpu.driver.as_deref() {
+                    Some(driver) => format!("{driver} / {l4t}"),
+                    None => l4t.to_owned(),
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn is_thor_gpu(name: &str) -> bool {
+    name.split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|word| word.eq_ignore_ascii_case("thor") || word.eq_ignore_ascii_case("tegra264"))
 }
 
 #[cfg(not(windows))]
@@ -250,6 +303,14 @@ fn throttle_labels(bits: ThrottleReasons) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn host_ram_and_board_power_mode_belong_only_to_the_integrated_gpu() {
+        assert!(is_thor_gpu("NVIDIA Thor"));
+        assert!(is_thor_gpu("NVIDIA Jetson AGX Thor"));
+        assert!(!is_thor_gpu("NVIDIA RTX A6000"));
+    }
 
     #[test]
     fn formats_optional_driver_fields_without_losing_zero_or_unknown_bits() {

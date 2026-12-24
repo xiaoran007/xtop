@@ -87,7 +87,7 @@ On Raspberry Pi OS, `xtop` opens the native CPU dashboard. Preview it with simul
 xtop --mock-rpi
 ```
 
-On Linux and Windows with an NVIDIA GPU, `xtop` opens the Rust dashboard and reads the installed driver's NVML library. Jetson and Intel NPU sessions use their platform-specific backends. The simulated dashboard also runs on macOS.
+On NVIDIA GPU systems, including Jetson, `xtop` and `xtop --gpu` open the native classic overview. Preview a Jetson Orin Nano on any supported platform with `xtop --mock-jetson`. Intel NPU sessions use their platform-specific backend.
 
 For more command line flags, see:
 ```shell
@@ -105,7 +105,7 @@ More functionalities are under development.
 * Apple Silicon Devices (application startup supported; CPU telemetry pending)
 
 ## 4. Supported Hardware
-* **GPU**: NVIDIA GPUs (via NVML), NVIDIA Jetson devices (direct sysfs for JetPack 6 and older, NVML for JetPack 7 and newer)
+* **GPU**: NVIDIA GPUs via NVML, Jetson Orin and earlier models via Linux kernel telemetry, and Jetson Thor via NVML.
 * **NPU**: Intel NPUs
 * **Raspberry Pi**: CPU dashboard for Raspberry Pi OS, initially targeting 64-bit ARM. The backend and TUI have been exercised with fixtures and an ARM64 Linux container. Physical-board verification is pending.
 
@@ -125,6 +125,16 @@ At 80×24 or larger, the overview shows GPU cards at the top, the selected devic
 Device details include driver and CUDA versions, compute capability, clocks, P-state, fan, PCIe link and throughput, ECC errors and performance limits where available. The process table covers compute, graphics and MPS clients owned by the account running xtop. On Windows WDDM, the driver can report a process without reporting its GPU memory allocation. The curses UI and CSV logging are available with `xtop --legacy -g` and `xtop --legacy -g --log`.
 
 To verify live collection, run `xtop -g` alongside `nvidia-smi` on Linux or in Windows Terminal with an NVIDIA driver installed. Start a GPU workload under the same account, compare the utilization and VRAM readings, and check its PID on the `p` page.
+
+#### Jetson
+
+Jetson uses the same GPU cards, 60-second charts, details, process view and refresh menu. On Orin, Xavier and older supported boards, xtop reads the Tegra kernel's GPU load and clock, thermal zones, and available fan and power sensors. Board detection chooses the collector by hardware generation. This also keeps Orin on the kernel collector when it runs a newer JetPack release. [NVIDIA's CUDA for Tegra guide](https://docs.nvidia.com/cuda/cuda-for-tegra-appnote/index.html#cuda-features-not-supported-on-tegra)
+
+The sysfs dashboard shows **system RAM** shared by the CPU, GPU and other clients. Used RAM is total minus `MemAvailable`. Power is labeled with its rail, such as `VDD_IN` for board input or `VDD_GPU_SOC` for the combined GPU and SoC supply. The board's `nvpmodel` mode appears separately when readable. The processes page identifies the current user's clients with open GPU device files. Those files identify clients without exposing per-process memory allocation.
+
+On Thor, xtop reads GPU metrics and process allocations from NVML. When the integrated GPU reports no memory capacity at startup, the chart uses labeled system RAM for the session. Unavailable sensor values appear as `n/a`.
+
+To validate a physical board, run `xtop --gpu` as a regular user on 64-bit Jetson Linux. On Orin, compare the load, temperature and matching named power rail with `tegrastats`, and check shared RAM against `/proc/meminfo`. On Thor, compare the supported GPU metrics with `nvidia-smi dmon`. Start a GPU workload under the same account and check its PID with `p`. The legacy curses dashboard is still available via `xtop --legacy -g`.
 
 ### 4.2 Raspberry Pi CPU dashboard
 

@@ -7,7 +7,7 @@ from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 
 
-def launch(binary_name: str, mock: bool = False) -> None:
+def launch(binary_name: str, mock: bool = False, *, options: tuple[str, ...] = ()) -> None:
     # Wheel install records locate the binary even in pip --user and tool environments.
     try:
         entries = distribution("xtop").files or ()
@@ -17,7 +17,7 @@ def launch(binary_name: str, mock: bool = False) -> None:
     for entry in entries:
         if entry.name in (binary_name, binary_name + ".exe"):
             binary = Path(entry.locate()).resolve()
-            args = [str(binary)]
+            args = [str(binary), *options]
             if mock:
                 args.append("--mock")
             try:
